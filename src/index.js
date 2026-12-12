@@ -1,3 +1,4 @@
+import { compare } from "./compare.js";
 // Cloudflare Worker: POST /api/analyze (Gemini API 사용)
 const SYSTEM = `너는 화장품 성분 분석 도우미야. 사용자가 보낸 사진에서 전성분 표를 읽고, 사용자 프로필에 맞춰 궁합을 분석해.
 규칙:
@@ -16,6 +17,7 @@ const MODEL = "gemini-3.5-flash-lite";
 
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json" } });
+
 async function fetchRetry(url, opts, tries = 3) {
   let res;
   for (let i = 0; i < tries; i++) {
@@ -25,6 +27,7 @@ async function fetchRetry(url, opts, tries = 3) {
   }
   return res;
 }
+
 async function analyze(request, env) {
   if (!env.GEMINI_API_KEY) return json({ error: "서버에 API 키가 설정되지 않았어요." }, 500);
   let body;
@@ -51,7 +54,7 @@ async function analyze(request, env) {
       }),
     }
   );
-    if (!res.ok) { const t = await res.text(); return json({ error: "AI 호출 실패 (" + res.status + "): " + t.slice(0, 300) }, 502); }
+  if (!res.ok) return json({ error: "AI 호출에 실패했어요 (" + res.status + "). 잠시 후 다시 시도해주세요." }, 502);
   const data = await res.json();
   const text = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("").replace(/```json|```/g, "").trim();
   try { return json(JSON.parse(text)); }
@@ -65,6 +68,7 @@ export default {
       if (request.method !== "POST") return json({ error: "POST 요청만 가능해요." }, 405);
       return analyze(request, env);
     }
+    if (url.pathname === "/api/compare" && request.method === "POST") return compare(request, env);
     return env.ASSETS.fetch(request);
   },
 };

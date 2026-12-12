@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스킨세이버 - RAG vs 온톨로지 비교</title>
+<style>
+:root{--bg:#f6f3f8;--ink:#241f2d;--sub:#6d6677;--line:#e2dce9;--plum:#6a3fa0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif}
+main{max-width:920px;margin:0 auto;padding:24px 16px 60px}h1{margin:0 0 4px}a{color:var(--plum)}
+.sub{color:var(--sub);margin:0 0 16px}
+input{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;font:inherit}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.q{padding:6px 12px;border:1px solid var(--line);border-radius:99px;background:#fff;cursor:pointer;font:inherit;font-size:.9rem}
+.go{width:100%;padding:13px;border:0;border-radius:10px;background:var(--plum);color:#fff;font:700 1rem inherit;cursor:pointer}
+.go:disabled{opacity:.5}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
+@media(max-width:700px){.cols{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h2{font-size:1.05rem;margin:0 0 8px}.ans{white-space:pre-wrap}
+small,.meta{color:var(--sub);font-size:.85rem}.meta{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+#err{color:#b3363d}
+</style></head><body><main>
+<h1>RAG vs 온톨로지+RAG 비교</h1>
+<p class="sub">같은 질문에 두 방식이 어떻게 다르게 답하는지 보세요. <a href="/">← 성분표 분석으로</a></p>
+<input id="q" placeholder="질문을 입력하세요" maxlength="300">
+<div class="row" id="ex"></div>
+<button class="go" id="go">두 방식으로 답 비교하기</button>
+<p id="err"></p>
+<div class="cols" id="out" hidden>
+<div class="card"><h2>RAG만 사용</h2><div class="ans" id="a1"></div><div class="meta" id="m1"></div></div>
+<div class="card"><h2>온톨로지 + RAG</h2><div class="ans" id="a2"></div><div class="meta" id="m2"></div></div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const EX=["레티놀 세럼과 비타민C 세럼을 같이 써도 돼?","살리실산 토너와 같이 쓰면 안 되는 성분이 든 제품은?","민감성 피부가 피해야 할 성분이 들어 있는 제품은?","히알루론산은 어떤 성분이야?"];
+EX.forEach(t=>{const b=document.createElement("button");b.className="q";b.textContent=t;b.onclick=()=>{$("#q").value=t};$("#ex").append(b)});
+function meta(el,lines){el.replaceChildren();lines.forEach(l=>{const d=document.createElement("div");d.textContent=l;el.append(d)})}
+$("#go").onclick=async()=>{
+  const q=$("#q").value.trim();$("#err").textContent="";if(!q){$("#err").textContent="질문을 입력해주세요.";return}
+  const b=$("#go");b.disabled=true;b.textContent="분석 중이에요...";
+  try{
+    const r=await fetch("/api/compare",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:q})});
+    const d=await r.json();if(d.error)throw new Error(d.error);
+    const src="근거 문서: "+d.rag.sources.map(s=>s.id+" "+s.title).join(", ")+" (검색: "+d.mode+")";
+    $("#a1").textContent=d.rag.answer;meta($("#m1"),[src]);
+    $("#a2").textContent=d.kg.answer;
+    meta($("#m2"),[src,"찾은 개념: "+(d.kg.entities.join(", ")||"없음"),"사용한 관계 사실 "+d.kg.facts.length+"개:",...d.kg.facts]);
+    $("#out").hidden=false;
+  }catch(e){$("#err").textContent=e.message}
+  b.disabled=false;b.textContent="두 방식으로 답 비교하기";
+};
+</script></main></body></html>
