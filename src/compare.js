@@ -85,7 +85,7 @@ export async function compare(request, env) {
     const factText = g.facts.map((f) => `(${f.join(", ")})`).join("\n");
     const [a, b] = await Promise.all([
       llm(env, base),
-      llm(env, base + `\n[지식 그래프 사실 (주어, 관계, 대상)]\n${factText || "(관련 사실 없음)"}\n관계를 따라가며 추론해서 답해.`),
+      llm(env, base + `\n[지식 그래프 사실 (주어, 관계, 대상)]\n${factText || "(관련 사실 없음)"}\n관계를 2단계 이상 따라가며 추론해서 답해. 질문이 제품을 묻는다면 (제품, 포함한다, 성분) 관계를 따라가 해당하는 제품 이름을 먼저 답하고, 어떤 성분 때문인지 관계 사실로 설명해.`),
     ]);
     const src = docs.map((d) => ({ id: d.id, title: d.title, score: Number(d.score.toFixed(3)) }));
     return json({ mode, rag: { answer: a, sources: src }, kg: { answer: b, sources: src, entities: g.entities, facts: g.facts.map((f) => f.join(" · ")) } });
